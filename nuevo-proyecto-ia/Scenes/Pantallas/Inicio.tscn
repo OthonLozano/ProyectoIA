@@ -1,0 +1,167 @@
+[gd_scene load_steps=4 format=3 uid="uid://bygjlx7c08huv"]
+
+[ext_resource type="PackedScene" uid="uid://c2qlkbbd10m7t" path="res://Scenes/Escenarios/Mapa_1.tscn" id="1_ayul7"]
+[ext_resource type="PackedScene" uid="uid://d26kcq8hoyynu" path="res://Scenes/Characters/jugador.tscn" id="2_olg30"]
+
+[sub_resource type="GDScript" id="GDScript_ayul7"]
+resource_name = "Inicio"
+script/source = "extends Node2D
+
+# Configuración del grid basado en tu mapa
+var grid_width = 104  # Ancho de tu mapa (de -29 a 75 = 104 celdas)
+var grid_height = 113  # Alto de tu mapa
+var cell_size = 16  # Ajusta según el tamaño de tus tiles
+
+# Offset del mapa (coordenadas iniciales)
+var offset_x = -29  # Inicio en X
+var offset_y = 0    # Inicio en Y (ajusta si también tiene offset)
+
+# El grid: 0 = transitable, 1 = obstáculo
+var grid = []
+
+# Referencias a los TileMapLayers
+# Como TileMapLayer es una escena instanciada, accedemos a sus nodos internos
+@onready var piso_layer = $PisoLayer  # Este es PisoLayer
+@onready var paredes_layer = $PisoLayer.get_node(\"ParedesLayer\")
+
+func _ready():
+	create_grid_from_tilemap()
+	print_grid()
+
+# Crea el grid leyendo el TileMap de paredes
+func create_grid_from_tilemap():
+	grid = []
+	print(\"Generando grid desde TileMap...\")
+	print(\"Rango X: %d a %d\" % [offset_x, offset_x + grid_width - 1])
+	print(\"Rango Y: %d a %d\" % [offset_y, offset_y + grid_height - 1])
+	
+	for y in range(grid_height):
+		var row = []
+		for x in range(grid_width):
+			# Convertir índice del grid a coordenada del tilemap
+			var tilemap_x = x + offset_x
+			var tilemap_y = y + offset_y
+			
+			# Verifica si hay un tile en la capa de paredes
+			var tile_data = paredes_layer.get_cell_tile_data(Vector2i(tilemap_x, tilemap_y))
+			
+			if tile_data != null:
+				# Hay un tile de pared = obstáculo
+				row.append(1)
+			else:
+				# No hay tile de pared = transitable
+				row.append(0)
+		grid.append(row)
+	
+	print(\"Grid generado: %d x %d\" % [grid_width, grid_height])
+	contar_obstaculos()
+
+# Cuenta cuántos obstáculos y celdas transitables hay
+func contar_obstaculos():
+	var obstaculos = 0
+	var transitables = 0
+	
+	for y in range(grid_height):
+		for x in range(grid_width):
+			if grid[y][x] == 1:
+				obstaculos += 1
+			else:
+				transitables += 1
+	
+	print(\"Obstáculos: %d | Transitables: %d\" % [obstaculos, transitables])
+
+# Verifica si una posición es válida
+func is_valid_position(x: int, y: int) -> bool:
+	return x >= 0 and x < grid_width and y >= 0 and y < grid_height
+
+# Verifica si una celda es transitable
+func is_walkable(x: int, y: int) -> bool:
+	if not is_valid_position(x, y):
+		return false
+	return grid[y][x] == 0
+
+# Imprime el grid en consola (ADVERTENCIA: 113x104 es grande, mejor usar print_grid_section)
+func print_grid():
+	print(\"\\n=== GRID COMPLETO ===\")
+	print(\"Imprimiendo grid de %dx%d (puede ser muy grande)\" % [grid_width, grid_height])
+	for y in range(grid_height):
+		var line = \"\"
+		for x in range(grid_width):
+			if grid[y][x] == 0:
+				line += \".\"  # Transitable
+			else:
+				line += \"#\"  # Obstáculo
+		print(line)
+	print(\"=====================\\n\")
+
+# Imprime solo una sección del grid (más útil para debug)
+func print_grid_section(start_x: int, start_y: int, width: int, height: int):
+	print(\"\\n=== GRID SECCIÓN [%d,%d] a [%d,%d] ===\" % [start_x, start_y, start_x + width, start_y + height])
+	for y in range(start_y, min(start_y + height, grid_height)):
+		var line = \"\"
+		for x in range(start_x, min(start_x + width, grid_width)):
+			if grid[y][x] == 0:
+				line += \". \"  # Transitable
+			else:
+				line += \"# \"  # Obstáculo
+		print(line)
+	print(\"==================\\n\")
+
+# Convierte posición del mundo a coordenadas del grid
+func world_to_grid(world_pos: Vector2) -> Vector2i:
+	var tilemap_x = int(world_pos.x / cell_size)
+	var tilemap_y = int(world_pos.y / cell_size)
+	# Convertir coordenada del tilemap a índice del grid
+	var grid_x = tilemap_x - offset_x
+	var grid_y = tilemap_y - offset_y
+	return Vector2i(grid_x, grid_y)
+
+# Convierte coordenadas del grid a posición del mundo (centro de la celda)
+func grid_to_world(grid_pos: Vector2i) -> Vector2:
+	# Convertir índice del grid a coordenada del tilemap
+	var tilemap_x = grid_pos.x + offset_x
+	var tilemap_y = grid_pos.y + offset_y
+	var world_x = tilemap_x * cell_size + cell_size / 2
+	var world_y = tilemap_y * cell_size + cell_size / 2
+	return Vector2(world_x, world_y)
+
+# Obtiene los 4 vecinos (arriba, abajo, izquierda, derecha)
+func get_neighbors(x: int, y: int) -> Array:
+	var neighbors = []
+	var directions = [
+		Vector2i(0, -1),  # Arriba
+		Vector2i(0, 1),   # Abajo
+		Vector2i(-1, 0),  # Izquierda
+		Vector2i(1, 0)    # Derecha
+	]
+	
+	for dir in directions:
+		var new_x = x + dir.x
+		var new_y = y + dir.y
+		if is_walkable(new_x, new_y):
+			neighbors.append(Vector2i(new_x, new_y))
+	
+	return neighbors
+
+# Dibuja el grid visualmente (útil para debug)
+func _draw():
+	# Descomenta si quieres ver el grid dibujado
+	pass
+	#draw_grid_overlay()
+
+func draw_grid_overlay():
+	for y in range(grid_height):
+		for x in range(grid_width):
+			var pos = Vector2(x * cell_size, y * cell_size)
+			var color = Color.GREEN if grid[y][x] == 0 else Color.RED
+			color.a = 0.3  # Transparencia
+			draw_rect(Rect2(pos, Vector2(cell_size, cell_size)), color, true)
+"
+
+[node name="Inicio" type="Node2D"]
+script = SubResource("GDScript_ayul7")
+
+[node name="PisoLayer" parent="." instance=ExtResource("1_ayul7")]
+
+[node name="Jugador" parent="." instance=ExtResource("2_olg30")]
+position = Vector2(740, 338)

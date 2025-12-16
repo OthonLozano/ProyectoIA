@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3 uid="uid://bygjlx7c08huv"]
+
+[ext_resource type="PackedScene" uid="uid://c2qlkbbd10m7t" path="res://Scenes/Escenarios/Mapa_1.tscn" id="1_ayul7"]
+[ext_resource type="PackedScene" uid="uid://d26kcq8hoyynu" path="res://Scenes/Characters/jugador.tscn" id="2_olg30"]
+
+[sub_resource type="GDScript" id="GDScript_ayul7"]
+resource_name = "Inicio"
+script/source = "extends Node2D
+"
+
+[node name="Node2D" type="Node2D"]
+script = SubResource("GDScript_ayul7")
+
+[node name="TileMapLayer" parent="." instance=ExtResource("1_ayul7")]
+position = Vector2(-10, -1.000001)
+
+[node name="Jugador" parent="." instance=ExtResource("2_olg30")]
+position = Vector2(723, 364)
